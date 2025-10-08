@@ -33,7 +33,7 @@ export default function ReceiptScanner({ onExtracted }) {
     setLoading(true);
     setError('');
     const base64Data = image.base64;
-    const prompt = `Analise a imagem deste recibo de supermercado e extraia as informações em um objeto JSON válido. O JSON deve ter as chaves: "supermarketName" (string), "purchaseDate" (string no formato YYYY-MM-DD), "items" (array de objetos com "name", "quantity" (number), "unitPrice" (number), "totalPrice" (number)), e "totalAmount" (number). Se não conseguir determinar um valor, use null. Limpe o texto de quaisquer caracteres estranhos como \\n ou \\. O resultado deve ser apenas o JSON.`;
+     const prompt = `Analise a imagem deste recibo de supermercado e extraia as informações em um objeto JSON válido. O JSON deve ter as chaves: "supermarketName" (string), "purchaseDate" (string no formato YYYY-MM-DD), "items" (array de objetos com "name", "quantity" (number), "unitPrice" (number), "totalPrice" (number)), "discountAmount" (number com os descontos aplicados) e "totalAmount" (number com o valor final pago). Se não conseguir determinar um valor, use null. Limpe o texto de quaisquer caracteres estranhos como \\n ou \\. O resultado deve ser apenas o JSON.`;
     const payload = {
       contents: [{
         parts: [

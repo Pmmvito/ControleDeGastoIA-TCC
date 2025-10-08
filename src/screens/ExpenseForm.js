@@ -11,11 +11,62 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { styles } from '../styles/styles';
 
+const parseNumber = (value, fallback = 0) => {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : fallback;
+  }
+
+  if (typeof value !== 'string') {
+    return fallback;
+  }
+
+  const normalized = value.trim().replace(',', '.');
+  const parsed = Number.parseFloat(normalized);
+  return Number.isFinite(parsed) ? parsed : fallback;
+};
+
+const roundCurrency = (value) => Math.round((Number(value) || 0) * 100) / 100;
+
+const getItemTotal = (item) => {
+  const total = parseNumber(item?.totalPrice, Number.NaN);
+  if (Number.isFinite(total)) {
+    return total;
+  }
+
+  const quantity = parseNumber(item?.quantity);
+  const unitPrice = parseNumber(item?.unitPrice);
+  return quantity * unitPrice;
+};
+
+const computeAutoTotal = (items, discount) => {
+  const subtotal = items.reduce((sum, item) => sum + getItemTotal(item), 0);
+  const discountValue = Math.max(parseNumber(discount), 0);
+  return roundCurrency(Math.max(subtotal - discountValue, 0));
+};
+
+const totalsAreClose = (a, b, tolerance = 0.01) => Math.abs((a || 0) - (b || 0)) < tolerance;
+
+const formatCurrency = (value) =>
+  roundCurrency(parseNumber(value)).toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  });
+
 const buildExpenseState = (data) => ({
   id: data?.id || null,
   supermarketName: data?.supermarketName || '',
   purchaseDate: data?.purchaseDate || new Date().toISOString().split('T')[0],
+  discountAmount: Math.max(parseNumber(data?.discountAmount), 0),
   items: Array.isArray(data?.items) ? data.items : [],
+  totalAmount: (() => {
+    const itemsArray = Array.isArray(data?.items) ? data.items : [];
+    const discount = Math.max(parseNumber(data?.discountAmount), 0);
+    const candidate = parseNumber(data?.totalAmount, Number.NaN);
+    if (Number.isFinite(candidate) && candidate >= 0) {
+      return roundCurrency(candidate);
+    }
+    return computeAutoTotal(itemsArray, discount);
+  })(),
 });
 
 export default function ExpenseForm({ initialData, onSave, onCancel }) {
@@ -26,29 +77,114 @@ export default function ExpenseForm({ initialData, onSave, onCancel }) {
     setExpense(buildExpenseState(initialData));
   }, [initialData]);
 
-  const updateItem = (index, field, value) => {
-    const newItems = [...expense.items];
-    newItems[index][field] = value;
-    if (field === 'quantity' || field === 'unitPrice') {
-      newItems[index].totalPrice = (newItems[index].quantity || 0) * (newItems[index].unitPrice || 0);
-    }
-    setExpense((prev) => ({ ...prev, items: newItems }));
+  const itemsSubtotal = expense.items.reduce((sum, item) => sum + getItemTotal(item), 0);
+  const autoTotal = computeAutoTotal(expense.items, expense.discountAmount);
+  const manualTotalOverride = !totalsAreClose(expense.totalAmount, autoTotal);
+
+  const updateItem = (index, field, rawValue) => {
+    setExpense((prev) => {
+      const newItems = prev.items.map((item, idx) => {
+        if (idx !== index) {
+          return item;
+        }
+
+        if (field === 'name') {
+          return { ...item, name: rawValue };
+        }
+
+        if (field === 'quantity') {
+          const quantity = Math.max(parseNumber(rawValue), 0);
+          const unitPrice = Math.max(parseNumber(item.unitPrice), 0);
+          return {
+            ...item,
+            quantity,
+            totalPrice: roundCurrency(quantity * unitPrice),
+          };
+        }
+
+        if (field === 'unitPrice') {
+          const unitPrice = Math.max(parseNumber(rawValue), 0);
+          const quantity = Math.max(parseNumber(item.quantity), 0);
+          return {
+            ...item,
+            unitPrice,
+            totalPrice: roundCurrency(quantity * unitPrice),
+          };
+        }
+
+        return { ...item, [field]: rawValue };
+      });
+
+      const autoBefore = computeAutoTotal(prev.items, prev.discountAmount);
+      const autoAfter = computeAutoTotal(newItems, prev.discountAmount);
+      const hasManualOverride = !totalsAreClose(prev.totalAmount, autoBefore);
+
+      return {
+        ...prev,
+        items: newItems,
+        totalAmount: hasManualOverride ? prev.totalAmount : autoAfter,
+      };
+    });
   };
 
   const addItem = () =>
-    setExpense((prev) => ({
-      ...prev,
-      items: [
+    setExpense((prev) => {
+      const newItems = [
         ...prev.items,
         { name: '', quantity: 1, unitPrice: 0, totalPrice: 0, category: 'Outros' },
-      ],
-    }));
+      ];
+
+      const autoBefore = computeAutoTotal(prev.items, prev.discountAmount);
+      const autoAfter = computeAutoTotal(newItems, prev.discountAmount);
+      const hasManualOverride = !totalsAreClose(prev.totalAmount, autoBefore);
+
+      return {
+        ...prev,
+        items: newItems,
+        totalAmount: hasManualOverride ? prev.totalAmount : autoAfter,
+      };
+    });
 
   const removeItem = (index) =>
+    setExpense((prev) => {
+      const newItems = prev.items.filter((_, i) => i !== index);
+      const autoBefore = computeAutoTotal(prev.items, prev.discountAmount);
+      const autoAfter = computeAutoTotal(newItems, prev.discountAmount);
+      const hasManualOverride = !totalsAreClose(prev.totalAmount, autoBefore);
+
+      return {
+        ...prev,
+        items: newItems,
+        totalAmount: hasManualOverride ? prev.totalAmount : autoAfter,
+      };
+    });
+
+  const handleDiscountChange = (text) => {
+    setExpense((prev) => {
+      const newDiscount = roundCurrency(Math.max(parseNumber(text), 0));
+      const autoBefore = computeAutoTotal(prev.items, prev.discountAmount);
+      const autoAfter = computeAutoTotal(prev.items, newDiscount);
+      const hasManualOverride = !totalsAreClose(prev.totalAmount, autoBefore);
+
+      return {
+        ...prev,
+        discountAmount: newDiscount,
+        totalAmount: hasManualOverride ? prev.totalAmount : autoAfter,
+      };
+    });
+  };
+
+  const handleTotalChange = (text) => {
+    const newTotal = roundCurrency(Math.max(parseNumber(text), 0));
+    setExpense((prev) => ({ ...prev, totalAmount: newTotal }));
+  };
+
+  const applyAutoTotal = () => {
     setExpense((prev) => ({
       ...prev,
-      items: prev.items.filter((_, i) => i !== index),
+      totalAmount: computeAutoTotal(prev.items, prev.discountAmount),
     }));
+  };
 
   const handleSave = async () => {
     if (isSaving) {
@@ -58,9 +194,25 @@ export default function ExpenseForm({ initialData, onSave, onCancel }) {
     setIsSaving(true);
 
     try {
+      const sanitizedItems = expense.items.map((item) => {
+        const quantity = Math.max(parseNumber(item.quantity), 0);
+        const unitPrice = Math.max(parseNumber(item.unitPrice), 0);
+        return {
+          ...item,
+          quantity,
+          unitPrice,
+          totalPrice: roundCurrency(quantity * unitPrice),
+        };
+      });
+
+      const discountAmount = roundCurrency(Math.max(parseNumber(expense.discountAmount), 0));
+      const totalAmount = roundCurrency(Math.max(parseNumber(expense.totalAmount), 0));
+
       await onSave({
         ...expense,
-        totalAmount: expense.items.reduce((sum, item) => sum + (item.totalPrice || 0), 0),
+        discountAmount,
+        totalAmount,
+        items: sanitizedItems,
       });
     } finally {
       setIsSaving(false);
@@ -78,11 +230,11 @@ export default function ExpenseForm({ initialData, onSave, onCancel }) {
             {expense.id ? 'Editar' : 'Adicionar'} compra
           </Text>
           <TouchableOpacity onPress={handleSave} disabled={isSaving}>
-            {isSaving ? (
-              <ActivityIndicator size="small" color="#007AFF" />
-            ) : (
-              <Text style={styles.modalButtonText}>Salvar</Text>
-            )}
+          {isSaving ? (
+            <ActivityIndicator size="small" color="#38BDF8" />
+          ) : (
+            <Text style={styles.modalButtonText}>Salvar</Text>
+          )}
           </TouchableOpacity>
         </View>
         <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 20 }}>
@@ -98,6 +250,46 @@ export default function ExpenseForm({ initialData, onSave, onCancel }) {
             value={expense.purchaseDate}
             onChangeText={(text) => setExpense((prev) => ({ ...prev, purchaseDate: text }))}
           />
+          <Text style={styles.label}>Desconto aplicado</Text>
+          <TextInput
+            style={styles.input}
+            value={String(expense.discountAmount ?? 0)}
+            keyboardType="decimal-pad"
+            onChangeText={handleDiscountChange}
+          />
+          <Text style={styles.label}>Total da compra</Text>
+          <TextInput
+            style={styles.input}
+            value={String(expense.totalAmount ?? 0)}
+            keyboardType="decimal-pad"
+            onChangeText={handleTotalChange}
+          />
+          <View style={styles.summaryInfoCard}>
+            <View style={styles.summaryInfoRow}>
+              <Text style={styles.summaryInfoLabel}>Subtotal dos itens</Text>
+              <Text style={styles.summaryInfoValue}>{formatCurrency(itemsSubtotal)}</Text>
+            </View>
+            <View style={styles.summaryInfoRow}>
+              <Text style={styles.summaryInfoLabel}>Descontos</Text>
+              <Text style={styles.summaryInfoValue}>- {formatCurrency(expense.discountAmount)}</Text>
+            </View>
+            <View style={styles.summaryInfoRow}>
+              <Text style={styles.summaryInfoLabel}>Total sugerido</Text>
+              <Text style={styles.summaryInfoValue}>{formatCurrency(autoTotal)}</Text>
+            </View>
+            {manualTotalOverride && (
+              <Text style={styles.summaryInfoWarning}>
+                O total informado está diferente do sugerido. Use o botão abaixo para sincronizar, se desejar.
+              </Text>
+            )}
+            <TouchableOpacity
+              style={[styles.formNeutralButton, { marginTop: 8 }]}
+              onPress={applyAutoTotal}
+              accessibilityRole="button"
+            >
+              <Text style={styles.formNeutralButtonText}>Usar valor sugerido</Text>
+            </TouchableOpacity>
+          </View>
           <Text
             style={[
               styles.label,

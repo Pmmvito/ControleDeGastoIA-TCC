@@ -1,14 +1,15 @@
-const DEFAULT_API_KEY = 'AIzaSyCsfy-tAmJdhRjh31V-ZWxyEtzhzuFaUjc';
 const DEFAULT_MODEL = 'gemini-2.5-flash-preview-05-20';
 
-export const GEMINI_API_KEY = DEFAULT_API_KEY;
-export const GEMINI_MODEL = DEFAULT_MODEL;
+const ENV_API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
+const ENV_MODEL = process.env.EXPO_PUBLIC_GEMINI_MODEL;
+
+export const GEMINI_MODEL = ENV_MODEL || DEFAULT_MODEL;
 
 export async function callGemini(
 	payload,
 	{
-		apiKey = DEFAULT_API_KEY,
-		model = DEFAULT_MODEL,
+		apiKey,
+		model = GEMINI_MODEL,
 		retries = 3,
 		backoffMs = 1000,
 	} = {},
@@ -17,7 +18,15 @@ export async function callGemini(
 		throw new Error('Payload inválido para a API Gemini.');
 	}
 
-	const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+	const resolvedApiKey = apiKey || ENV_API_KEY;
+
+	if (!resolvedApiKey) {
+		throw new Error(
+			'Nenhuma chave da API Gemini foi configurada. Defina EXPO_PUBLIC_GEMINI_API_KEY no arquivo .env.',
+		);
+	}
+
+	const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${resolvedApiKey}`;
 
 	for (let attempt = 0; attempt < retries; attempt += 1) {
 		try {

@@ -436,7 +436,7 @@ export default function App() {
 				setScanStatus('Processando as imagens com IA. Isso pode levar alguns segundos...');
 
 				const promptText =
-					'Analise estas imagens do mesmo recibo de supermercado (podem ser várias páginas) e extraia as informações completas em um único objeto JSON válido. O JSON deve ter as chaves: "supermarketName", "purchaseDate" (YYYY-MM-DD), "items" (array de objetos com "name", "quantity", "unitPrice", "totalPrice"), e "totalAmount". Se não conseguir determinar um valor, use null. O resultado deve ser apenas o JSON.';
+					'Analise estas imagens do mesmo recibo de supermercado (podem ser várias páginas) e extraia as informações completas em um único objeto JSON válido. O JSON deve ter as chaves: "supermarketName", "purchaseDate" (YYYY-MM-DD), "items" (array de objetos com "name", "quantity", "unitPrice", "totalPrice"), "discountAmount" (valor total de descontos aplicados) e "totalAmount" (valor final pago após descontos). Se não conseguir determinar um valor, use null. O resultado deve ser apenas o JSON.';
 
 				const payload = {
 					contents: [
@@ -468,13 +468,25 @@ export default function App() {
 				}
 
 				const normalizedStore = await normalizeSupermarketName(parsedData.supermarketName || '');
+				const finalItems = Array.isArray(parsedData.items) ? parsedData.items : [];
+				const discountAmountRaw = Math.max(Number(parsedData.discountAmount) || 0, 0);
+				const discountAmount = Math.round(discountAmountRaw * 100) / 100;
+				const itemsSubtotal = finalItems.reduce(
+					(acc, item) => acc + (Number(item?.totalPrice) || 0),
+					0,
+				);
+				let totalAmount = Number(parsedData.totalAmount);
+				if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+					totalAmount = Math.max(itemsSubtotal - discountAmount, 0);
+				}
 
 				setCurrentExpense({
 					...parsedData,
 					supermarketName: normalizedStore || parsedData.supermarketName || 'Supermercado',
 					purchaseDate: parsedData.purchaseDate || new Date().toISOString().split('T')[0],
-					totalAmount: parsedData.totalAmount || 0,
-					items: Array.isArray(parsedData.items) ? parsedData.items : [],
+					discountAmount,
+					totalAmount: Math.round(Math.max(totalAmount, 0) * 100) / 100,
+					items: finalItems,
 				});
 
 				setView('add');
@@ -537,10 +549,36 @@ export default function App() {
 			}
 		},
 			[callGemini],
-	);
+		);
 
-	const handleSaveExpense = useCallback(
-		async (expenseData) => {
+		const handleRefreshData = useCallback(
+			async ({ showSpinner = true } = {}) => {
+				if (showSpinner) {
+					setIsRefreshing(true);
+				}
+				try {
+					const storedExpenses = await AsyncStorage.getItem(STORAGE_KEY);
+					if (storedExpenses) {
+						const parsed = JSON.parse(storedExpenses);
+						setExpenses(Array.isArray(parsed) ? parsed : []);
+					} else {
+						setExpenses([]);
+					}
+					setError('');
+				} catch (refreshError) {
+					console.error('Erro ao atualizar despesas', refreshError);
+					setError('Não foi possível atualizar as despesas. Tente novamente.');
+				} finally {
+					if (showSpinner) {
+						setIsRefreshing(false);
+					}
+				}
+			},
+			[],
+		);
+
+		const handleSaveExpense = useCallback(
+			async (expenseData) => {
 			const updatedExpenses = [...expenses];
 
 			if (expenseData.id) {
@@ -564,6 +602,7 @@ export default function App() {
 				setCurrentExpense(null);
 				setError('');
 				setView('dashboard');
+				await handleRefreshData({ showSpinner: false });
 			} catch (storageError) {
 				console.error('Erro ao salvar despesas', storageError);
 				setError('Não foi possível salvar as despesas localmente. Tente novamente.');
@@ -582,27 +621,8 @@ export default function App() {
 				setScanStatus('');
 			}
 		},
-		[expenses],
+		[expenses, handleRefreshData],
 	);
-
-	const handleRefreshData = useCallback(async () => {
-		setIsRefreshing(true);
-		try {
-			const storedExpenses = await AsyncStorage.getItem(STORAGE_KEY);
-			if (storedExpenses) {
-				const parsed = JSON.parse(storedExpenses);
-				setExpenses(Array.isArray(parsed) ? parsed : []);
-			} else {
-				setExpenses([]);
-			}
-			setError('');
-		} catch (refreshError) {
-			console.error('Erro ao atualizar despesas', refreshError);
-			setError('Não foi possível atualizar as despesas. Tente novamente.');
-		} finally {
-			setIsRefreshing(false);
-		}
-	}, []);
 
 	const handleDeleteExpense = useCallback((id) => {
 		Alert.alert('Deletar Despesa', 'Você tem certeza?', [
@@ -704,7 +724,7 @@ export default function App() {
 				/>
 				{scanStatus ? (
 					<View style={styles.scanStatusContainer}>
-						<ActivityIndicator color="#FFFFFF" size="small" />
+						<ActivityIndicator color="#0B1120" size="small" />
 						<Text style={styles.scanStatusText}>{scanStatus}</Text>
 					</View>
 				) : null}

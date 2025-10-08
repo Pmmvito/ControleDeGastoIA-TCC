@@ -10,13 +10,13 @@ export default function MealPlanView({ mealPlan, loading, onBack }) {
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.modalHeader}>
           <TouchableOpacity onPress={onBack} style={styles.backButton}>
-            <ChevronLeftIcon />
+            <ChevronLeftIcon color="#38BDF8" />
             <Text style={styles.modalButtonText}>Voltar</Text>
           </TouchableOpacity>
         </View>
         <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 20 }}>
           {loading ? (
-            <ActivityIndicator size="large" />
+            <ActivityIndicator size="large" color="#38BDF8" />
           ) : (
             <Text style={styles.mealPlanText}>
               {mealPlan

@@ -172,7 +172,11 @@ export default function Dashboard({
               isCompact && styles.buttonFull,
             ]}
           >
-            {isScanning ? <ActivityIndicator color="white" size="small" /> : <ScanIcon />}
+          {isScanning ? (
+            <ActivityIndicator color="#0B1120" size="small" />
+          ) : (
+            <ScanIcon color="#0B1120" />
+          )}
             <Text style={styles.buttonTextPrimary}>
               {isScanning ? 'Analisando' : 'Escanear'}
             </Text>
@@ -187,7 +191,7 @@ export default function Dashboard({
             ]}
           >
             {isRefreshing ? (
-              <ActivityIndicator color="#007AFF" size="small" />
+            <ActivityIndicator color="#38BDF8" size="small" />
             ) : (
               <Text style={styles.buttonTextSecondary}>Atualizar</Text>
             )}
@@ -200,7 +204,7 @@ export default function Dashboard({
               isCompact && styles.buttonFull,
             ]}
           >
-            <PlusIcon />
+          <PlusIcon color="#E2E8F0" />
             <Text style={styles.buttonTextSecondary}>Adicionar</Text>
           </TouchableOpacity>
         </View>
@@ -232,12 +236,20 @@ export default function Dashboard({
           <TouchableOpacity
             onPress={onGenerateTips}
             disabled={loadingTips}
-            style={[styles.button, styles.buttonSmall, { backgroundColor: '#5856D6' }]}
+          style={[
+            styles.button,
+            styles.buttonSmall,
+            {
+            backgroundColor: 'rgba(56, 189, 248, 0.18)',
+            borderColor: 'rgba(56, 189, 248, 0.4)',
+            borderWidth: 1,
+            },
+          ]}
           >
             {loadingTips ? (
-              <ActivityIndicator color="white" size="small" />
+            <ActivityIndicator color="#38BDF8" size="small" />
             ) : (
-              <Text style={styles.buttonTextPrimary}>Gerar</Text>
+            <Text style={styles.buttonTextSecondary}>Gerar</Text>
             )}
           </TouchableOpacity>
         </View>
