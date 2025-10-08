@@ -1,0 +1,83 @@
+{
+  "categories": [
+    "Frutas e Verduras",
+    "Legumes",
+    "Padaria",
+    "Laticínios",
+    "Carnes",
+    "Frios e Embutidos",
+    "Mercearia",
+    "Grãos e Cereais",
+    "Bebidas",
+    "Congelados",
+    "Higiene",
+    "Limpeza",
+    "Cuidados Pessoais",
+    "Pet Shop",
+    "Infantil",
+    "Temperos e Condimentos",
+    "Molhos e Conservas",
+    "Snacks e Petiscos",
+    "Sobremesas e Doces",
+    "Produtos Naturais",
+    "Outros"
+  ],
+  "supermarkets": [
+    {
+      "name": "Carrefour",
+      "aliases": ["carref", "carre", "carf", "carrefour express"]
+    },
+    {
+      "name": "Pão de Açúcar",
+      "aliases": ["pao de acucar", "pao acucar", "paodeacucar", "pda"]
+    },
+    {
+      "name": "Extra",
+      "aliases": ["extra hiper", "extra supermercado"]
+    },
+    {
+      "name": "Assaí Atacadista",
+      "aliases": ["assai", "assaí", "assai atacado", "atacadista"]
+    },
+    {
+      "name": "Atacadão",
+      "aliases": ["atacadao", "atacadao sa"]
+    },
+    {
+      "name": "Guanabara",
+      "aliases": ["supermercado guanabara", "guanabara super"]
+    },
+    {
+      "name": "Dia",
+      "aliases": ["dia%", "dia supermercado"]
+    },
+    {
+      "name": "Super Nosso",
+      "aliases": ["supernosso"]
+    },
+    {
+      "name": "Zaffari",
+      "aliases": ["zaffari bourbon", "bourbon"]
+    },
+    {
+      "name": "Angeloni",
+      "aliases": ["angeloni super"]
+    },
+    {
+      "name": "Sonda",
+      "aliases": ["sonda supermercados"]
+    },
+    {
+      "name": "Makro",
+      "aliases": ["makro atacadista"]
+    },
+    {
+      "name": "Sam's Club",
+      "aliases": ["sams club", "sam club"]
+    },
+    {
+      "name": "Walmart",
+      "aliases": ["wal mart"]
+    }
+  ]
+}
